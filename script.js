@@ -123,6 +123,112 @@
     })}時間`;
   }
 
+  const SVG_NS = "http://www.w3.org/2000/svg";
+
+  /**
+   * 金額をグラフY軸向けに簡潔な日本語単位（円・万円・億円）へフォーマットする
+   * @param {number} amount
+   * @returns {string}
+   */
+  function formatCompactYen(amount) {
+    const normalized = amount === 0 ? 0 : amount;
+    const abs = Math.abs(normalized);
+
+    if (abs === 0) {
+      return "0円";
+    }
+    if (abs >= 100000000) {
+      const oku = Math.round((normalized / 100000000) * 10) / 10;
+      const text = Number.isInteger(oku)
+        ? oku.toLocaleString("ja-JP")
+        : oku.toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      return `${text}億円`;
+    }
+    if (abs >= 10000) {
+      const man = Math.round((normalized / 10000) * 10) / 10;
+      const text = Number.isInteger(man)
+        ? man.toLocaleString("ja-JP")
+        : man.toLocaleString("ja-JP", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      return `${text}万円`;
+    }
+    return `${Math.round(normalized).toLocaleString("ja-JP")}円`;
+  }
+
+  /**
+   * 0ヶ月目（導入時）〜12ヶ月目の累計収支配列を生成する
+   * 0ヶ月目 = -初期導入コスト
+   * nヶ月目 = (月間純効果 × n) - 初期導入コスト
+   * @param {number} initialCost
+   * @param {number} monthlyNetBenefit
+   * @returns {Array<{month: number, shortLabel: string, fullLabel: string, value: number}>}
+   */
+  function buildCumulativeSeries(initialCost, monthlyNetBenefit) {
+    const series = [];
+    for (let month = 0; month <= 12; month += 1) {
+      const rawValue = month === 0 ? -initialCost : monthlyNetBenefit * month - initialCost;
+      const value = rawValue === 0 ? 0 : rawValue;
+      series.push({
+        month,
+        shortLabel: month === 0 ? "導入" : String(month),
+        fullLabel: month === 0 ? "導入時（0ヶ月目）" : `${month}ヶ月目`,
+        value,
+      });
+    }
+    return series;
+  }
+
+  /**
+   * グラフのY軸スケール（最小値・最大値・目盛り配列）を安全に算出する
+   * 全月0円や全月マイナスでも 0除算・NaN・枠外はみ出しを防ぐ
+   * @param {number[]} values
+   * @returns {{yMin: number, yMax: number, ticks: number[]}}
+   */
+  function computeYAxisDomain(values) {
+    const rawMax = Math.max(0, ...values);
+    const rawMin = Math.min(0, ...values);
+
+    // 全月 0円 の場合は 0円を中央に置いた対称スケールを使用
+    if (rawMax === 0 && rawMin === 0) {
+      return {
+        yMin: -100000,
+        yMax: 100000,
+        ticks: [-100000, -50000, 0, 50000, 100000],
+      };
+    }
+
+    const span = rawMax - rawMin;
+    const roughStep = span / 5;
+    const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)));
+    const normalized = roughStep / magnitude;
+
+    let niceNormalized;
+    if (normalized <= 1) {
+      niceNormalized = 1;
+    } else if (normalized <= 2) {
+      niceNormalized = 2;
+    } else if (normalized <= 2.5) {
+      niceNormalized = 2.5;
+    } else if (normalized <= 5) {
+      niceNormalized = 5;
+    } else {
+      niceNormalized = 10;
+    }
+
+    const step = Math.max(1, niceNormalized * magnitude);
+    const yMax = rawMax === 0 ? 0 : Math.ceil(rawMax / step) * step;
+    const yMin = rawMin === 0 ? 0 : Math.floor(rawMin / step) * step;
+
+    const minIndex = Math.round(yMin / step);
+    const maxIndex = Math.round(yMax / step);
+    const ticks = [];
+    for (let i = minIndex; i <= maxIndex; i += 1) {
+      const tickValue = i * step;
+      ticks.push(tickValue === 0 ? 0 : tickValue);
+    }
+
+    return { yMin, yMax, ticks };
+  }
+
   /**
    * すべてのROI指標を計算する純粋関数
    * @param {object} rawInputs
@@ -197,6 +303,8 @@
       }
     }
 
+    const cumulativeSeries = buildCumulativeSeries(initialCost, monthlyNetBenefit);
+
     return {
       totalSavedHoursText: formatHours(totalSavedHours),
       monthlySavingsText: formatYen(monthlySavings),
@@ -210,6 +318,7 @@
       paybackCompact,
       roiText,
       roiState,
+      cumulativeSeries,
     };
   }
 
@@ -227,9 +336,29 @@
     }
   }
 
+  /**
+   * SVG要素を作成するヘルパー
+   * @param {string} tag
+   * @param {Record<string, string|number>} attrs
+   * @returns {SVGElement}
+   */
+  function createSvgElement(tag, attrs = {}) {
+    const el = document.createElementNS(SVG_NS, tag);
+    Object.entries(attrs).forEach(([key, value]) => {
+      el.setAttribute(key, String(value));
+    });
+    return el;
+  }
+
   function initSimulator() {
     const form = document.getElementById("roi-form");
     const presetList = document.getElementById("preset-list");
+    const chartStage = document.getElementById("chart-stage");
+    const chartSvg = document.getElementById("cumulative-chart");
+    const chartTooltip = document.getElementById("chart-tooltip");
+    const chartTooltipMonth = document.getElementById("chart-tooltip-month");
+    const chartTooltipValue = document.getElementById("chart-tooltip-value");
+    const chartSummary = document.getElementById("chart-active-summary");
     const inputs = {
       targetUsers: document.getElementById("target-users"),
       hoursSavedPerPerson: document.getElementById("hours-saved-per-person"),
@@ -254,6 +383,288 @@
       roiCard: document.getElementById("card-first-year-roi"),
       monthlyNetBenefitRow: document.getElementById("row-monthly-net-benefit"),
     };
+
+    let currentSeries = [];
+    let pinnedMonthIndex = null;
+    let activeColumnElements = [];
+
+    function updateChartSummary(point) {
+      if (!chartSummary) {
+        return;
+      }
+      if (point) {
+        const statusText =
+          point.value > 0 ? "黒字" : point.value < 0 ? "回収前" : "損益分岐";
+        chartSummary.textContent = `${point.fullLabel}の累計収支：${formatYen(point.value)}（${statusText}）`;
+        return;
+      }
+      const lastPoint = currentSeries[currentSeries.length - 1];
+      if (lastPoint) {
+        chartSummary.textContent = `12ヶ月目（1年目終了時点）の累計収支：${formatYen(lastPoint.value)} ／ 各月の棒にカーソルを合わせるかタップで詳細表示`;
+      }
+    }
+
+    function hideChartTooltip() {
+      activeColumnElements.forEach((col) => col.classList.remove("is-active"));
+      if (chartTooltip) {
+        chartTooltip.hidden = true;
+      }
+      updateChartSummary(null);
+    }
+
+    function showChartTooltip(index, centerXPercent) {
+      const point = currentSeries[index];
+      if (!point || !chartTooltip || !chartTooltipMonth || !chartTooltipValue) {
+        return;
+      }
+
+      activeColumnElements.forEach((col, colIdx) => {
+        col.classList.toggle("is-active", colIdx === index);
+      });
+
+      chartTooltipMonth.textContent = point.fullLabel;
+      chartTooltipValue.textContent = formatYen(point.value);
+
+      const valueState =
+        point.value > 0 ? "positive" : point.value < 0 ? "warning" : "neutral";
+      applyStateClass(chartTooltipValue, valueState);
+
+      chartTooltip.hidden = false;
+
+      if (chartStage && chartStage.clientWidth > 0) {
+        const stageWidth = chartStage.clientWidth;
+        const tooltipWidth = chartTooltip.offsetWidth || 150;
+        const rawLeft = (centerXPercent / 100) * stageWidth;
+        const minLeft = tooltipWidth / 2 + 8;
+        const maxLeft = Math.max(minLeft, stageWidth - tooltipWidth / 2 - 8);
+        const clampedLeft = Math.min(maxLeft, Math.max(minLeft, rawLeft));
+        chartTooltip.style.left = `${clampedLeft}px`;
+      } else {
+        const clampedPercent = Math.min(82, Math.max(18, centerXPercent));
+        chartTooltip.style.left = `${clampedPercent}%`;
+      }
+
+      updateChartSummary(point);
+    }
+
+    function renderCumulativeChart(series) {
+      currentSeries = series;
+      if (!chartSvg) {
+        return;
+      }
+
+      const viewWidth = 600;
+      const viewHeight = 300;
+      const padding = { top: 24, right: 16, bottom: 44, left: 76 };
+      const plotWidth = viewWidth - padding.left - padding.right;
+      const plotHeight = viewHeight - padding.top - padding.bottom;
+
+      const values = series.map((item) => item.value);
+      const { yMin, yMax, ticks } = computeYAxisDomain(values);
+      const span = yMax - yMin;
+
+      const valueToY = (val) => {
+        const ratio = (yMax - val) / span;
+        return padding.top + ratio * plotHeight;
+      };
+
+      const zeroY = valueToY(0);
+      const colWidth = plotWidth / series.length;
+      const barWidth = Math.max(12, Math.round(colWidth * 0.56));
+
+      chartSvg.textContent = "";
+      activeColumnElements = [];
+
+      const desc = createSvgElement("desc", { id: "chart-svg-desc" });
+      desc.textContent = `導入時（0ヶ月目）${formatYen(series[0].value)}から12ヶ月目${formatYen(series[12].value)}までの累計収支推移グラフ`;
+      chartSvg.appendChild(desc);
+
+      // グリッド線・Y軸ラベル
+      const gridGroup = createSvgElement("g", { class: "chart-grid-group" });
+      ticks.forEach((tickValue) => {
+        const y = valueToY(tickValue);
+        const isZero = tickValue === 0;
+
+        if (!isZero) {
+          gridGroup.appendChild(
+            createSvgElement("line", {
+              x1: padding.left,
+              y1: y,
+              x2: padding.left + plotWidth,
+              y2: y,
+              class: "chart-grid-line",
+            })
+          );
+        }
+
+        const label = createSvgElement("text", {
+          x: padding.left - 10,
+          y: y + 4,
+          "text-anchor": "end",
+          class: isZero ? "chart-axis-label chart-axis-label--zero" : "chart-axis-label",
+        });
+        label.textContent = formatCompactYen(tickValue);
+        gridGroup.appendChild(label);
+      });
+      chartSvg.appendChild(gridGroup);
+
+      // 各月の棒と操作エリア
+      const barsGroup = createSvgElement("g", { class: "chart-bars-group" });
+      const columnCenters = [];
+
+      series.forEach((point, index) => {
+        const colX = padding.left + colWidth * index;
+        const centerX = colX + colWidth / 2;
+        const centerXPercent = (centerX / viewWidth) * 100;
+        columnCenters.push(centerXPercent);
+
+        const colGroup = createSvgElement("g", {
+          class: "chart-column",
+          "data-month": point.month,
+        });
+
+        colGroup.appendChild(
+          createSvgElement("rect", {
+            x: colX + 2,
+            y: padding.top,
+            width: Math.max(1, colWidth - 4),
+            height: plotHeight,
+            rx: 4,
+            class: "chart-col-bg",
+          })
+        );
+
+        const valY = valueToY(point.value);
+        const barX = centerX - barWidth / 2;
+
+        if (point.value > 0) {
+          const rawHeight = zeroY - valY;
+          const height = Math.min(zeroY - padding.top, Math.max(2, rawHeight));
+          const y = zeroY - height;
+          colGroup.appendChild(
+            createSvgElement("rect", {
+              x: barX,
+              y,
+              width: barWidth,
+              height,
+              rx: 2,
+              class: "chart-bar chart-bar--positive",
+            })
+          );
+        } else if (point.value < 0) {
+          const rawHeight = valY - zeroY;
+          const maxHeight = padding.top + plotHeight - zeroY;
+          const height = Math.min(maxHeight, Math.max(2, rawHeight));
+          colGroup.appendChild(
+            createSvgElement("rect", {
+              x: barX,
+              y: zeroY,
+              width: barWidth,
+              height,
+              rx: 2,
+              class: "chart-bar chart-bar--negative",
+            })
+          );
+        } else {
+          colGroup.appendChild(
+            createSvgElement("rect", {
+              x: barX,
+              y: zeroY - 1.5,
+              width: barWidth,
+              height: 3,
+              rx: 1.5,
+              class: "chart-bar chart-bar--zero",
+            })
+          );
+        }
+
+        // X軸ラベル
+        const xLabel = createSvgElement("text", {
+          x: centerX,
+          y: padding.top + plotHeight + 19,
+          "text-anchor": "middle",
+          class: "chart-axis-label",
+        });
+        xLabel.textContent = point.shortLabel;
+        colGroup.appendChild(xLabel);
+
+        // ヒット領域（ホバー・タップ・キーボードフォーカス対応）
+        const hitArea = createSvgElement("rect", {
+          x: colX,
+          y: padding.top,
+          width: colWidth,
+          height: plotHeight + 24,
+          class: "chart-hit-area",
+          tabindex: "0",
+          role: "button",
+          "aria-label": `${point.fullLabel}の累計収支 ${formatYen(point.value)}`,
+        });
+
+        hitArea.addEventListener("mouseenter", () => {
+          showChartTooltip(index, centerXPercent);
+        });
+        hitArea.addEventListener("focus", () => {
+          showChartTooltip(index, centerXPercent);
+        });
+        hitArea.addEventListener("mouseleave", () => {
+          if (pinnedMonthIndex !== null) {
+            showChartTooltip(pinnedMonthIndex, columnCenters[pinnedMonthIndex]);
+          } else {
+            hideChartTooltip();
+          }
+        });
+        hitArea.addEventListener("blur", () => {
+          if (pinnedMonthIndex !== null) {
+            showChartTooltip(pinnedMonthIndex, columnCenters[pinnedMonthIndex]);
+          } else {
+            hideChartTooltip();
+          }
+        });
+        hitArea.addEventListener("click", (event) => {
+          event.stopPropagation();
+          if (pinnedMonthIndex === index) {
+            pinnedMonthIndex = null;
+            hideChartTooltip();
+          } else {
+            pinnedMonthIndex = index;
+            showChartTooltip(index, centerXPercent);
+          }
+        });
+
+        colGroup.appendChild(hitArea);
+        barsGroup.appendChild(colGroup);
+        activeColumnElements.push(colGroup);
+      });
+
+      chartSvg.appendChild(barsGroup);
+
+      // 0円基準線をバーの上から軽く重ねて視認性を確保
+      chartSvg.appendChild(
+        createSvgElement("line", {
+          x1: padding.left,
+          y1: zeroY,
+          x2: padding.left + plotWidth,
+          y2: zeroY,
+          class: "chart-zero-line",
+        })
+      );
+
+      // X軸単位ラベル
+      const xAxisUnit = createSvgElement("text", {
+        x: padding.left + plotWidth / 2,
+        y: viewHeight - 6,
+        "text-anchor": "middle",
+        class: "chart-axis-unit",
+      });
+      xAxisUnit.textContent = "経過月数（導入＝0ヶ月目 〜 12ヶ月目）";
+      chartSvg.appendChild(xAxisUnit);
+
+      if (pinnedMonthIndex !== null && pinnedMonthIndex < series.length) {
+        showChartTooltip(pinnedMonthIndex, columnCenters[pinnedMonthIndex]);
+      } else {
+        hideChartTooltip();
+      }
+    }
 
     function update() {
       const result = calculateRoi({
@@ -292,6 +703,8 @@
             ? "warning"
             : "neutral";
       applyStateClass(containers.monthlyNetBenefitRow, netBenefitState);
+
+      renderCumulativeChart(result.cumulativeSeries);
     }
 
     const presetButtons = new Map();
@@ -352,6 +765,13 @@
       setActivePreset(null);
       update();
     }
+
+    document.addEventListener("click", (event) => {
+      if (pinnedMonthIndex !== null && chartStage && !chartStage.contains(event.target)) {
+        pinnedMonthIndex = null;
+        hideChartTooltip();
+      }
+    });
 
     form.addEventListener("submit", (event) => {
       event.preventDefault();

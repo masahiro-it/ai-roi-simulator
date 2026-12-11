@@ -175,6 +175,49 @@
                 ※ 金額は四捨五入して整数表示、投資回収期間は小数第1位で切り上げ、1年目ROIは小数第1位で四捨五入しています。
               </p>
             </div>
+
+            <div class="card chart-card" aria-labelledby="chart-heading">
+              <div class="card-header chart-card-header">
+                <div>
+                  <h2 id="chart-heading" class="card-title">12ヶ月間の累計収支推移</h2>
+                  <p class="card-subtitle">導入時（0ヶ月目）から12ヶ月目までの累計キャッシュフロー</p>
+                </div>
+                <ul class="chart-legend" aria-label="グラフ凡例">
+                  <li class="chart-legend-item">
+                    <span class="legend-swatch legend-swatch--positive" aria-hidden="true"></span>
+                    黒字（回収後）
+                  </li>
+                  <li class="chart-legend-item">
+                    <span class="legend-swatch legend-swatch--negative" aria-hidden="true"></span>
+                    赤字（回収前）
+                  </li>
+                  <li class="chart-legend-item">
+                    <span class="legend-line" aria-hidden="true"></span>
+                    損益分岐（0円）
+                  </li>
+                </ul>
+              </div>
+
+              <div class="chart-stage" id="chart-stage">
+                <svg
+                  id="cumulative-chart"
+                  class="cumulative-chart"
+                  viewBox="0 0 600 300"
+                  role="img"
+                  aria-labelledby="chart-heading chart-svg-desc"
+                >
+                  <desc id="chart-svg-desc">導入時（0ヶ月目）から12ヶ月目までの累計収支推移グラフ</desc>
+                </svg>
+                <div class="chart-tooltip" id="chart-tooltip" role="status" aria-live="polite" hidden>
+                  <p class="chart-tooltip-month" id="chart-tooltip-month"></p>
+                  <p class="chart-tooltip-value" id="chart-tooltip-value"></p>
+                </div>
+              </div>
+
+              <p class="chart-caption" id="chart-active-summary">
+                各月の棒にマウスを合わせるかタップすると、累計収支の詳細を確認できます。
+              </p>
+            </div>
           </section>
         </div>
       </div>
