@@ -2,6 +2,57 @@
   "use strict";
 
   /**
+   * 業務別プリセット定義
+   * 項目を追加する場合は、この配列にオブジェクトを追加するだけでボタンが自動生成される
+   */
+  const PRESETS = [
+    {
+      id: "standard",
+      label: "標準（初期値）",
+      values: {
+        targetUsers: 5,
+        hoursSavedPerPerson: 8,
+        hourlyLaborCost: 3000,
+        initialCost: 100000,
+        monthlyCostPerPerson: 3000,
+      },
+    },
+    {
+      id: "minutes-summary",
+      label: "議事録・要約の自動化",
+      values: {
+        targetUsers: 10,
+        hoursSavedPerPerson: 4,
+        hourlyLaborCost: 3000,
+        initialCost: 50000,
+        monthlyCostPerPerson: 3000,
+      },
+    },
+    {
+      id: "inquiry-support",
+      label: "問い合わせ一次対応",
+      values: {
+        targetUsers: 3,
+        hoursSavedPerPerson: 15,
+        hourlyLaborCost: 2500,
+        initialCost: 200000,
+        monthlyCostPerPerson: 5000,
+      },
+    },
+    {
+      id: "sales-proposal",
+      label: "営業資料・提案書作成",
+      values: {
+        targetUsers: 5,
+        hoursSavedPerPerson: 10,
+        hourlyLaborCost: 3500,
+        initialCost: 150000,
+        monthlyCostPerPerson: 3000,
+      },
+    },
+  ];
+
+  /**
    * 入力値を0以上の安全な数値に正規化する
    * 空欄、数値以外の文字、マイナス値、NaN、Infinity は 0 として扱う
    * @param {string|number|null|undefined} rawValue
@@ -178,6 +229,7 @@
 
   function initSimulator() {
     const form = document.getElementById("roi-form");
+    const presetList = document.getElementById("preset-list");
     const inputs = {
       targetUsers: document.getElementById("target-users"),
       hoursSavedPerPerson: document.getElementById("hours-saved-per-person"),
@@ -242,16 +294,80 @@
       applyStateClass(containers.monthlyNetBenefitRow, netBenefitState);
     }
 
+    const presetButtons = new Map();
+
+    /**
+     * 選択中プリセットのアクティブ状態を更新する（null で全解除）
+     * @param {string|null} activeId
+     */
+    function setActivePreset(activeId) {
+      presetButtons.forEach((button, presetId) => {
+        const isActive = presetId === activeId;
+        button.classList.toggle("is-active", isActive);
+        button.setAttribute("aria-pressed", String(isActive));
+      });
+    }
+
+    /**
+     * 指定プリセットの値を入力欄に反映し、再計算する
+     * @param {object} preset
+     */
+    function applyPreset(preset) {
+      Object.entries(preset.values).forEach(([key, value]) => {
+        if (inputs[key]) {
+          inputs[key].value = String(value);
+        }
+      });
+      setActivePreset(preset.id);
+      update();
+    }
+
+    /**
+     * プリセット定義からボタンを動的生成する
+     */
+    function renderPresets() {
+      if (!presetList) {
+        return;
+      }
+
+      presetList.textContent = "";
+      PRESETS.forEach((preset) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "preset-button";
+        button.textContent = preset.label;
+        button.dataset.presetId = preset.id;
+        button.setAttribute("aria-pressed", "false");
+
+        button.addEventListener("click", () => {
+          applyPreset(preset);
+        });
+
+        presetButtons.set(preset.id, button);
+        presetList.appendChild(button);
+      });
+    }
+
+    function handleManualInput() {
+      setActivePreset(null);
+      update();
+    }
+
     form.addEventListener("submit", (event) => {
       event.preventDefault();
     });
 
     Object.values(inputs).forEach((input) => {
-      input.addEventListener("input", update);
-      input.addEventListener("change", update);
+      input.addEventListener("input", handleManualInput);
+      input.addEventListener("change", handleManualInput);
     });
 
-    update();
+    renderPresets();
+    if (PRESETS.length > 0) {
+      applyPreset(PRESETS[0]);
+    } else {
+      update();
+    }
   }
 
   if (document.readyState === "loading") {

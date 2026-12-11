@@ -157,6 +157,75 @@ body {
   color: var(--color-text-muted);
 }
 
+/* Preset Section */
+.preset-card {
+  padding: 18px 24px 20px;
+  margin-bottom: 24px;
+}
+
+.preset-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 14px;
+}
+
+.preset-subtitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.preset-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.preset-button {
+  appearance: none;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text-primary);
+  background-color: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  padding: 11px 14px;
+  min-height: 44px;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.preset-button:hover {
+  background-color: #eef3fa;
+  border-color: var(--color-navy-700);
+  color: var(--color-navy-900);
+}
+
+.preset-button:focus-visible {
+  outline: none;
+  border-color: var(--color-navy-700);
+  box-shadow: 0 0 0 3px rgba(26, 54, 93, 0.18);
+}
+
+.preset-button.is-active {
+  background-color: var(--color-navy-800);
+  border-color: var(--color-navy-900);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 37, 68, 0.2);
+}
+
+.preset-button.is-active:hover {
+  background-color: var(--color-navy-900);
+  border-color: var(--color-navy-900);
+  color: #ffffff;
+}
+
 /* Input Form */
 .input-form {
   display: flex;
@@ -467,6 +536,10 @@ body {
 
 /* Responsive Breakpoints */
 @media (max-width: 899px) {
+  .preset-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .simulator-grid {
     grid-template-columns: 1fr;
   }
@@ -491,6 +564,20 @@ body {
 
   .card {
     padding: 18px 16px;
+  }
+
+  .preset-card {
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+
+  .preset-list {
+    gap: 8px;
+  }
+
+  .preset-button {
+    font-size: 0.8125rem;
+    padding: 10px 8px;
   }
 
   .kpi-grid {
