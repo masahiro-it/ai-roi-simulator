@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI導入 ROIシミュレーター | 中小企業向け導入効果試算</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page-wrapper">
+    <header class="site-header">
+      <div class="container">
+        <p class="header-eyebrow">中小企業向け 導入効果試算ツール</p>
+        <h1 class="header-title">AI導入 ROIシミュレーター</h1>
+        <p class="header-description">
+          導入条件を入力すると、月間のコスト削減効果・投資回収期間・1年目ROIをリアルタイムに試算します。
+        </p>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <div class="container">
+        <div class="simulator-grid">
+          <!-- 入力パネル -->
+          <section class="card input-card" aria-labelledby="input-heading">
+            <div class="card-header">
+              <h2 id="input-heading" class="card-title">導入条件の入力</h2>
+              <p class="card-subtitle">数値を変更すると自動で再計算されます</p>
+            </div>
+
+            <form class="input-form" id="roi-form" novalidate>
+              <fieldset class="input-group-section">
+                <legend class="section-legend">業務削減の前提</legend>
+
+                <div class="field">
+                  <label class="field-label" for="target-users">対象人数</label>
+                  <div class="input-wrapper">
+                    <input
+                      type="number"
+                      id="target-users"
+                      name="targetUsers"
+                      class="field-input"
+                      value="5"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      autocomplete="off"
+                    >
+                    <span class="field-unit" aria-hidden="true">人</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="hours-saved-per-person">
+                    1人あたり月間削減時間
+                    <span class="field-hint">小数入力可</span>
+                  </label>
+                  <div class="input-wrapper">
+                    <input
+                      type="number"
+                      id="hours-saved-per-person"
+                      name="hoursSavedPerPerson"
+                      class="field-input"
+                      value="8"
+                      min="0"
+                      step="any"
+                      inputmode="decimal"
+                      autocomplete="off"
+                    >
+                    <span class="field-unit" aria-hidden="true">時間/月</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="hourly-labor-cost">想定人件費単価</label>
+                  <div class="input-wrapper">
+                    <input
+                      type="number"
+                      id="hourly-labor-cost"
+                      name="hourlyLaborCost"
+                      class="field-input"
+                      value="3000"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      autocomplete="off"
+                    >
+                    <span class="field-unit" aria-hidden="true">円/時間</span>
+                  </div>
+                </div>
+              </fieldset>
+
+              <fieldset class="input-group-section">
+                <legend class="section-legend">導入・運用コスト</legend>
+
+                <div class="field">
+                  <label class="field-label" for="initial-cost">初期導入コスト</label>
+                  <div class="input-wrapper">
+                    <input
+                      type="number"
+                      id="initial-cost"
+                      name="initialCost"
+                      class="field-input"
+                      value="100000"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      autocomplete="off"
+                    >
+                    <span class="field-unit" aria-hidden="true">円</span>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label class="field-label" for="monthly-cost-per-person">1人あたり月額コスト</label>
+                  <div class="input-wrapper">
+                    <input
+                      type="number"
+                      id="monthly-cost-per-person"
+                      name="monthlyCostPerPerson"
+                      class="field-input"
+                      value="3000"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      autocomplete="off"
+                    >
+                    <span class="field-unit" aria-hidden="true">円/人・月</span>
+                  </div>
+                </div>
+              </fieldset>
+            </form>
+
+            <p class="input-note">
+              ※ 空欄・数値以外の文字・マイナス値が入力された場合は「0」として計算されます。
+            </p>
+          </section>
+
+          <!-- 試算結果パネル -->
+          <section class="results-column" aria-labelledby="result-heading" aria-live="polite">
+            <div class="card kpi-section">
+              <div class="card-header">
+                <h2 id="result-heading" class="card-title">シミュレーション結果</h2>
+                <p class="card-subtitle">主要投資指標（1年目ベース）</p>
+              </div>
+
+              <div class="kpi-grid">
+                <article class="kpi-card kpi-card--primary" id="card-first-year-profit">
+                  <h3 class="kpi-label">1年目 純利益（初期費込み）</h3>
+                  <p class="kpi-value" id="output-first-year-profit">1,160,000円</p>
+                  <p class="kpi-caption">（月間純効果 × 12ヶ月）− 初期導入コスト</p>
+                </article>
+
+                <article class="kpi-card" id="card-payback-period">
+                  <h3 class="kpi-label">投資回収期間</h3>
+                  <p class="kpi-value" id="output-payback-period">1.0ヶ月</p>
+                  <p class="kpi-caption">初期導入コスト ÷ 月間純効果</p>
+                </article>
+
+                <article class="kpi-card" id="card-first-year-roi">
+                  <h3 class="kpi-label">1年目 ROI（投資対効果）</h3>
+                  <p class="kpi-value" id="output-first-year-roi">414.3%</p>
+                  <p class="kpi-caption">1年目 純利益 ÷ 年間総投資額 × 100</p>
+                </article>
+              </div>
+            </div>
+
+            <div class="card breakdown-card">
+              <div class="card-header">
+                <h2 class="card-title">月間収支の内訳</h2>
+                <p class="card-subtitle">1ヶ月あたりの削減効果とランニングコスト</p>
+              </div>
+
+              <dl class="breakdown-list">
+                <div class="breakdown-row">
+                  <dt class="breakdown-label">
+                    月間削減時間（合計）
+                    <span class="breakdown-formula">対象人数 × 1人あたり月間削減時間</span>
+                  </dt>
+                  <dd class="breakdown-value" id="output-total-saved-hours">40時間</dd>
+                </div>
+
+                <div class="breakdown-row">
+                  <dt class="breakdown-label">
+                    月間コスト削減効果
+                    <span class="breakdown-formula">月間削減時間 × 想定人件費単価</span>
+                  </dt>
+                  <dd class="breakdown-value breakdown-value--positive" id="output-monthly-savings">120,000円</dd>
+                </div>
+
+                <div class="breakdown-row">
+                  <dt class="breakdown-label">
+                    月額ランニングコスト（合計）
+                    <span class="breakdown-formula">対象人数 × 1人あたり月額コスト</span>
+                  </dt>
+                  <dd class="breakdown-value breakdown-value--cost" id="output-monthly-running-cost">15,000円</dd>
+                </div>
+
+                <div class="breakdown-row breakdown-row--highlight" id="row-monthly-net-benefit">
+                  <dt class="breakdown-label">
+                    月間純効果（手残り）
+                    <span class="breakdown-formula">月間コスト削減効果 − 月額ランニングコスト（合計）</span>
+                  </dt>
+                  <dd class="breakdown-value" id="output-monthly-net-benefit">105,000円</dd>
+                </div>
+              </dl>
+
+              <p class="breakdown-note">
+                ※ 金額は四捨五入して整数表示、投資回収期間は小数第1位で切り上げ、1年目ROIは小数第1位で四捨五入しています。
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <p class="footer-text">
+          すべての計算はお使いのブラウザ内で完結します。入力内容が外部サーバーへ送信されることはありません。
+        </p>
+      </div>
+    </footer>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
