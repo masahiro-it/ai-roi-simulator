@@ -306,6 +306,13 @@
     const cumulativeSeries = buildCumulativeSeries(initialCost, monthlyNetBenefit);
 
     return {
+      sanitizedInputs: {
+        targetUsers,
+        hoursSavedPerPerson,
+        hourlyLaborCost,
+        initialCost,
+        monthlyCostPerPerson,
+      },
       totalSavedHoursText: formatHours(totalSavedHours),
       monthlySavingsText: formatYen(monthlySavings),
       monthlyRunningCostText: formatYen(monthlyRunningCost),
@@ -320,6 +327,114 @@
       roiState,
       cumulativeSeries,
     };
+  }
+
+  /**
+   * 入力条件と試算結果をメール・提案書向けの箇条書きテキストに整形する
+   * @param {object} result calculateRoi の返り値
+   * @param {object|null} activePreset 選択中のプリセット（未選択なら null）
+   * @returns {string}
+   */
+  function buildCopySummaryText(result, activePreset) {
+    const {
+      targetUsers,
+      hoursSavedPerPerson,
+      hourlyLaborCost,
+      initialCost,
+      monthlyCostPerPerson,
+    } = result.sanitizedInputs;
+
+    const titleLine = activePreset
+      ? `【AI導入 ROI 試算結果｜${activePreset.label}】`
+      : "【AI導入 ROI 試算結果】";
+
+    const formattedHoursPerPerson = hoursSavedPerPerson.toLocaleString("ja-JP", {
+      maximumFractionDigits: 4,
+    });
+
+    const lines = [
+      titleLine,
+      "",
+      "■ 前提条件",
+      `・対象人数：${targetUsers.toLocaleString("ja-JP")}人`,
+      `・1人あたり月間削減時間：${formattedHoursPerPerson}時間/月`,
+      `・想定人件費単価：${hourlyLaborCost.toLocaleString("ja-JP")}円/時間`,
+      `・初期導入コスト：${initialCost.toLocaleString("ja-JP")}円`,
+      `・1人あたり月額コスト：${monthlyCostPerPerson.toLocaleString("ja-JP")}円/人・月`,
+      "",
+      "■ 試算結果",
+      `・月間削減時間（合計）：${result.totalSavedHoursText}`,
+      `・月間コスト削減効果：${result.monthlySavingsText}`,
+      `・月額ランニングコスト（合計）：${result.monthlyRunningCostText}`,
+      `・月間純効果（手残り）：${result.monthlyNetBenefitText}`,
+      `・1年目 純利益（初期費込み）：${result.firstYearNetProfitText}`,
+      `・投資回収期間：${result.paybackText}`,
+      `・1年目 ROI（投資対効果）：${result.roiText}`,
+    ];
+
+    return lines.join("\n");
+  }
+
+  /**
+   * テキストをクリップボードへコピーする（Clipboard API + textarea フォールバック）
+   * @param {string} text
+   * @returns {Promise<boolean>}
+   */
+  async function copyTextToClipboard(text) {
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      typeof navigator.clipboard.writeText === "function"
+    ) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_err) {
+        // file:// 直接起動や権限制限などで失敗した場合はフォールバックへ進む
+      }
+    }
+
+    if (typeof document === "undefined" || !document.body) {
+      return false;
+    }
+
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.style.position = "fixed";
+    textarea.style.top = "-9999px";
+    textarea.style.left = "-9999px";
+    textarea.style.opacity = "0";
+
+    const previousFocus = document.activeElement;
+    document.body.appendChild(textarea);
+
+    let copied = false;
+    try {
+      textarea.focus();
+      textarea.select();
+      if (typeof textarea.setSelectionRange === "function") {
+        textarea.setSelectionRange(0, text.length);
+      }
+      copied =
+        typeof document.execCommand === "function" &&
+        Boolean(document.execCommand("copy"));
+    } catch (_err) {
+      copied = false;
+    } finally {
+      if (textarea.parentNode) {
+        textarea.parentNode.removeChild(textarea);
+      }
+      if (previousFocus && typeof previousFocus.focus === "function") {
+        try {
+          previousFocus.focus();
+        } catch (_err) {
+          // ignore focus restore error
+        }
+      }
+    }
+
+    return copied;
   }
 
   /**
@@ -359,6 +474,12 @@
     const chartTooltipMonth = document.getElementById("chart-tooltip-month");
     const chartTooltipValue = document.getElementById("chart-tooltip-value");
     const chartSummary = document.getElementById("chart-active-summary");
+    const copyButton = document.getElementById("copy-result-button");
+    const copyButtonLabel = document.getElementById("copy-button-label");
+    const copyStatus = document.getElementById("copy-status");
+    const COPY_DEFAULT_LABEL = "試算結果をコピー";
+    const COPY_SUCCESS_LABEL = "コピーしました！";
+    const COPY_FEEDBACK_MS = 2000;
     const inputs = {
       targetUsers: document.getElementById("target-users"),
       hoursSavedPerPerson: document.getElementById("hours-saved-per-person"),
@@ -666,6 +787,10 @@
       }
     }
 
+    let latestResult = null;
+    let activePresetId = null;
+    let copyFeedbackTimer = null;
+
     function update() {
       const result = calculateRoi({
         targetUsers: inputs.targetUsers.value,
@@ -674,6 +799,8 @@
         initialCost: inputs.initialCost.value,
         monthlyCostPerPerson: inputs.monthlyCostPerPerson.value,
       });
+
+      latestResult = result;
 
       outputs.totalSavedHours.textContent = result.totalSavedHoursText;
       outputs.monthlySavings.textContent = result.monthlySavingsText;
@@ -714,6 +841,7 @@
      * @param {string|null} activeId
      */
     function setActivePreset(activeId) {
+      activePresetId = activeId;
       presetButtons.forEach((button, presetId) => {
         const isActive = presetId === activeId;
         button.classList.toggle("is-active", isActive);
@@ -764,6 +892,65 @@
     function handleManualInput() {
       setActivePreset(null);
       update();
+    }
+
+    function resetCopyButtonFeedback() {
+      if (!copyButton || !copyButtonLabel) {
+        return;
+      }
+      copyButtonLabel.textContent = COPY_DEFAULT_LABEL;
+      copyButton.classList.remove("is-copied", "is-error");
+      if (copyStatus) {
+        copyStatus.textContent = "";
+        copyStatus.hidden = true;
+      }
+    }
+
+    async function handleCopyResult() {
+      if (!latestResult || !copyButton || !copyButtonLabel) {
+        return;
+      }
+
+      const activePreset =
+        activePresetId !== null
+          ? PRESETS.find((preset) => preset.id === activePresetId) || null
+          : null;
+      const summaryText = buildCopySummaryText(latestResult, activePreset);
+      const copied = await copyTextToClipboard(summaryText);
+
+      if (copyFeedbackTimer !== null) {
+        clearTimeout(copyFeedbackTimer);
+      }
+
+      if (copied) {
+        copyButtonLabel.textContent = COPY_SUCCESS_LABEL;
+        copyButton.classList.remove("is-error");
+        copyButton.classList.add("is-copied");
+        if (copyStatus) {
+          copyStatus.textContent = "";
+          copyStatus.hidden = true;
+        }
+      } else {
+        copyButtonLabel.textContent = COPY_DEFAULT_LABEL;
+        copyButton.classList.remove("is-copied");
+        copyButton.classList.add("is-error");
+        if (copyStatus) {
+          copyStatus.textContent =
+            "クリップボードへのコピーに失敗しました。ブラウザの権限設定をご確認ください。";
+          copyStatus.hidden = false;
+        }
+      }
+
+      copyFeedbackTimer = setTimeout(() => {
+        copyFeedbackTimer = null;
+        resetCopyButtonFeedback();
+      }, COPY_FEEDBACK_MS);
+    }
+
+    if (copyButton) {
+      copyButton.addEventListener("click", () => {
+        handleCopyResult();
+      });
     }
 
     document.addEventListener("click", (event) => {
