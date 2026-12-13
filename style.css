@@ -722,6 +722,94 @@ body {
   line-height: 1.5;
 }
 
+/* Copy Result Section */
+.copy-card {
+  padding: 18px 24px;
+}
+
+.copy-action-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.copy-description {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+}
+
+.copy-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-shrink: 0;
+  min-width: 196px;
+  min-height: 44px;
+  padding: 10px 20px;
+  font-family: inherit;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--color-navy-800);
+  border: 1px solid var(--color-navy-900);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 37, 68, 0.16);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease, box-shadow 0.15s ease;
+}
+
+.copy-button:hover {
+  background-color: var(--color-navy-900);
+  box-shadow: 0 3px 10px rgba(15, 37, 68, 0.22);
+}
+
+.copy-button:active {
+  transform: translateY(1px);
+}
+
+.copy-button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(26, 54, 93, 0.28);
+}
+
+.copy-button.is-copied {
+  background-color: var(--color-positive);
+  border-color: var(--color-positive);
+  box-shadow: 0 2px 8px rgba(15, 107, 79, 0.24);
+}
+
+.copy-button.is-copied:hover {
+  background-color: #0b533d;
+  border-color: #0b533d;
+}
+
+.copy-button.is-error {
+  background-color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+
+.copy-button-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.copy-status {
+  margin: 10px 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-danger);
+}
+
+.copy-status[hidden] {
+  display: none;
+}
+
 /* Footer */
 .site-footer {
   background-color: var(--color-surface);
@@ -821,5 +909,19 @@ body {
   .chart-caption {
     font-size: 0.75rem;
     padding: 8px 10px;
+  }
+
+  .copy-card {
+    padding: 16px;
+  }
+
+  .copy-action-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .copy-button {
+    width: 100%;
   }
 }

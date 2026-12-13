@@ -218,6 +218,22 @@
                 各月の棒にマウスを合わせるかタップすると、累計収支の詳細を確認できます。
               </p>
             </div>
+
+            <div class="card copy-card">
+              <div class="copy-action-row">
+                <p class="copy-description">
+                  入力条件と試算結果を、メールや提案書に貼り付けやすいテキスト形式でコピーできます。
+                </p>
+                <button type="button" class="copy-button" id="copy-result-button">
+                  <svg class="copy-button-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <rect x="6" y="3" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.6" />
+                    <path d="M4 7v8a2 2 0 0 0 2 2h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                  </svg>
+                  <span id="copy-button-label">試算結果をコピー</span>
+                </button>
+              </div>
+              <p class="copy-status" id="copy-status" role="status" aria-live="polite" hidden></p>
+            </div>
           </section>
         </div>
       </div>
